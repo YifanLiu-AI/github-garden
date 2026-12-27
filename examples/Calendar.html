@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>GitHub Garden · 合成日历</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #173934;
+  --muted: #53675e;
+  --accent: #0d6553;
+  --line: #d9e2da;
+  --paper: #fff;
+  --cream: #f4f5ed;
+  --amber: #99500d;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--cream); color: var(--ink); font: 15px/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main { width: min(94%, 1320px); margin: auto; }
+header, .row, .brand, .toolbar, .filters, .tools, .topline, .legend, .sources, .quick, label {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+}
+header, .toolbar, .tools, .topline, .quick { justify-content: space-between; }
+header { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.brand { gap: 14px; }
+h1, h2, p, ol, ul { margin: 0; }
+h1 { font: bold 29px Georgia, serif; letter-spacing: -.6px; }
+h2 { font-size: 16px; font-weight: 650; }
+.tag { font-size: 14px; font-weight: 600; color: #81450e; border-radius: 20px; background: #ffefcd; padding: 5px 13px; }
+button, input, select { color: var(--ink); background: var(--paper); border: 1px solid #bdcbc2; font: 500 14px/1.4 system-ui, sans-serif; padding: 8px 12px; border-radius: 8px; min-height: 37px; }
+button, select, summary { cursor: pointer; }
+button:hover { background: #e8efe4; }
+button.solid, .sources button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.solid:hover { background: #174f43; }
+button.plain { color: var(--accent); padding: 5px; background: transparent; border: none; font-weight: 650; }
+button.plain:hover { text-decoration: underline; }
+button:disabled { cursor: default; opacity: .45; text-decoration: none; }
+:focus-visible { outline: 3px solid #2858a4; outline-offset: 3px; }
+.toolbar { margin: 23px 0 11px; gap: 13px; }
+.sources { background: #e6eadf; border-radius: 11px; padding: 4px; gap: 3px; }
+.sources button { border: 0; background: transparent; }
+.sources button:hover { background: #f2f5ee; }
+#error, #warnings { background: #ffefcd; color: #80410c; border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+#caption, label, .legend, .hint, .help p, footer { color: var(--muted); font-size: 14px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 19px 0; }
+.metrics > div, aside, .month, #empty { background: var(--paper); border: 1px solid var(--line); border-radius: 15px; }
+.metrics > div { padding: 17px 20px; border-radius: 0; }
+.metrics > div:first-child { border-radius: 15px 0 0 15px; }
+.metrics > div:last-child { border-radius: 0 15px 15px 0; }
+.metrics > div + div { border-left: 0; }
+.metrics h2, #weekday { color: var(--muted); font-size: 14px; }
+.metrics strong { display: block; font-size: clamp(25px, 3vw, 33px); font-weight: 650; margin: 2px 0; line-height: 1.3; }
+.metrics p { font-size: 13px; color: var(--muted); }
+.filters { margin-bottom: 21px; gap: 11px 20px; }
+.tools { margin-bottom: 14px; gap: 10px; }
+label { gap: 7px; }
+.legend { margin-left: auto; gap: 7px; }
+#swatches { display: flex; gap: 3px; }
+#swatches span { width: 17px; height: 17px; border-radius: 4px; border: 1px solid #15382f18; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 22px; align-items: start; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(274px, 1fr)); gap: 14px; }
+.month { padding: 16px; min-width: 0; scroll-margin: 1.5em; }
+.month .topline { margin-bottom: 13px; }
+.month .topline span, .weekdays { font-size: 13px; color: var(--muted); }
+.weekdays, .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; gap: 5px; }
+.weekdays { margin-bottom: 7px; }
+.day, .out { display: grid; width: 100%; place-content: center; min-width: 0; min-height: 0; padding: 0; aspect-ratio: 1; border-radius: 7px; font-size: 14px; }
+.out { color: #7f8e85; }
+.day { position: relative; border: none; color: var(--ink); font-weight: 550; scroll-margin: 6em; }
+.day:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.day.dark { color: white; }
+.day.flag::before { content: ""; position: absolute; width: 7px; height: 7px; border: 1px solid white; background: #c05a0a; border-radius: 50%; top: -1px; right: -1px; }
+.day[aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px var(--ink); }
+aside { position: sticky; top: 16px; padding: 20px; min-width: 0; }
+aside .row { gap: 5px; }
+aside button { min-height: 32px; padding: 4px 10px; }
+#date { font-size: 25px; letter-spacing: -.5px; }
+#breakdown { margin: 4px 0 13px; font-size: 14px; color: var(--accent); }
+#warnings { padding-left: 30px; font-size: 14px; }
+#paths { border-block: 1px solid var(--line); padding: 13px 0; }
+summary { font-weight: 600; font-size: 14px; }
+#files { font: 13px/1.8 ui-monospace, monospace; list-style: none; padding: 0; max-height: 27vh; overflow-y: auto; overflow-wrap: anywhere; }
+#files li:first-child { margin-top: 7px; }
+.quick { margin: 10px -5px; }
+.hint { font-size: 13px; }
+#empty { padding: 32px 18px; text-align: center; }
+#empty p, .help p { margin-top: 8px; }
+.help { margin-top: 24px; }
+.help details { border-top: 1px solid var(--line); padding: 14px 0; }
+.help button { margin-top: 13px; }
+code { overflow-wrap: anywhere; }
+footer { padding: 15px 0 32px; }
+@media (max-width: 1010px) {
+  .board { grid-template-columns: minmax(0, 1fr) 273px; gap: 13px; }
+  .metrics > div { padding: 13px; }
+  .months { grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); }
+  .month { padding: 12px; }
+}
+@media (max-width: 779px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .metrics > div:nth-child(n) { border: 1px solid var(--line); border-radius: 11px; }
+  .board { display: flex; flex-direction: column-reverse; align-items: stretch; }
+  aside { position: static; padding: 14px; scroll-margin: 16px; }
+  #files { max-height: 124px; }
+  .tools { margin: 4px 0 14px; }
+  .filters, .row { gap: 8px; }
+  input, button, select { padding: 7px; }
+  .sources button { font-size: 13px; }
+  .metrics p { font-size: 12px; }
+  header { padding: 17px 0; }
+  .toolbar { margin-top: 15px; }
+  .day, .out { font-size: 15px; }
+  .months { grid-template-columns: repeat(auto-fill, minmax(min(100%, 273px), 1fr)); }
+  .legend { margin-left: 0; }
+}
+@media (max-height: 650px) { aside { position: static; } }
+</style>
+</head>
+<body>
+<noscript>请在离线浏览器中启用 JavaScript 查看合成日历。</noscript>
+<main>
+  <header>
+    <div class="brand">
+      <svg width="33" height="33" viewBox="0 0 33 33" aria-hidden="true">
+        <rect x="1" y="1" width="14" height="14" fill="#a4cea3" rx="4"/>
+        <path d="M18 15 C18 5 23 1 32 1 C32 11 26 15 18 15" fill="#298869"/>
+        <rect x="1" y="18" width="14" height="14" fill="#4fa683" rx="4"/>
+        <rect x="18" y="18" width="14" height="14" fill="#0d534e" rx="4"/>
+      </svg>
+      <h1>GitHub Garden</h1>
+    </div>
+    <div class="tag">合成数据 · 不代表真实 GitHub 贡献</div>
+  </header>
+  <div class="toolbar">
+    <nav class="sources" aria-label="合成清单">
+      <button id="archive">内置清单</button>
+      <button id="practice">缺口练习</button>
+      <button id="local" hidden>我的清单</button>
+    </nav>
+    <div class="row">
+      <button id="upload">导入合成清单</button>
+      <input type="file" id="file" accept="text/plain,.txt" hidden>
+      <button id="csv" class="solid">导出筛选结果 CSV</button>
+    </div>
+  </div>
+  <div role="alert" id="error" hidden></div>
+  <p id="caption"></p>
+  <section class="metrics" aria-label="筛选统计" aria-live="polite">
+    <div><h2>匹配日期</h2><strong id="dates"></strong><p id="range"></p></div>
+    <div><h2>合成文件</h2><strong id="count"></strong><p id="composition"></p></div>
+    <div><h2>最长连续</h2><strong id="longest"></strong><p id="span"></p></div>
+    <div><h2>待核对日期</h2><strong id="review"></strong><p id="reasons"></p></div>
+  </section>
+  <section class="filters" aria-label="筛选">
+    <label>从 <input type="date" id="start"></label>
+    <label>至 <input type="date" id="end"></label>
+    <label>显示
+      <select id="filter">
+        <option value="all">全部日期</option>
+        <option value="recorded">有记录的日期</option>
+        <option value="dense">每天至少 8 条</option>
+        <option value="empty">整天空白</option>
+        <option value="review">待核对</option>
+      </select>
+    </label>
+    <button id="reset" class="plain">重置筛选</button>
+  </section>
+  <div id="empty" hidden>
+    <h2>这个范围内没有符合条件的日期</h2>
+    <p>试试重置筛选，或切换到「缺口练习」查看异常。</p>
+  </div>
+  <div id="board" class="board">
+    <section aria-label="合成月历">
+      <div class="tools">
+        <label>跳至 <select id="jump"></select></label>
+        <label>格内 <select id="mode"><option value="date">日期</option><option value="count">文件数</option></select></label>
+        <div class="legend" aria-label="每日文件数"><span>少</span><span id="swatches"></span><span>多</span></div>
+      </div>
+      <div class="months" id="months"></div>
+    </section>
+    <aside id="details" aria-label="选中日期的文件">
+      <div class="topline"><span id="weekday"></span><div class="row">
+        <button id="prev" aria-label="上一个匹配日">←</button>
+        <button id="next" aria-label="下一个匹配日">→</button>
+      </div></div>
+      <h2 id="date" aria-live="polite"></h2>
+      <p id="breakdown"></p>
+      <ul id="warnings" hidden></ul>
+      <details id="paths" open>
+        <summary id="fileTitle"></summary>
+        <ol id="files"></ol>
+      </details>
+      <div class="quick">
+        <button id="locate" class="plain">定位到这天</button>
+        <button id="peak" class="plain">查看最高点</button>
+      </div>
+      <p class="hint">格子越深，合成文件越多。橙点表示这一天有缺口或重复，灰字表示已筛掉。用左右方向键可查看相邻匹配日。</p>
+    </aside>
+  </div>
+  <section class="help">
+    <details>
+      <summary>怎样核对自己的合成清单？</summary>
+      <p>点击「下载当前清单」获取文本样本。首行保留 <code># synthetic garden paths v1</code>，之后每行一条合成路径，如 <code>days/2032-02-26.json</code> 或 <code>entries/2032-02-26/02.json</code>。仅接受 UTF-8 的 TXT 文件。</p>
+      <p>导入后核对首尾日期、总数和橙色标记。页面只在本机读取你选的文件，刷新后恢复内置样本。导入清单不应包含任何真实贡献数据。</p>
+      <button id="list">下载当前清单 TXT</button>
+    </details>
+    <details>
+      <summary>为什么某些日期会被标记？</summary>
+      <p>一个日文件算一条记录，附加条目从 02 开始，每个不同的路径只计一次。日期之间的空白、孤立条目、编号跳过或重复行都会标注。序列末尾是否还缺文件无法从清单推断。</p>
+      <p>待核对不等于没记录。有至少一个文件的日子计入连续段。筛选掉的日期会打断连续段，长度相同时显示最早的一段。</p>
+    </details>
+  </section>
+  <footer>GitHub Garden　/　仅供合成数据练习，不能证明真实开发活动。</footer>
+</main>
+<script type="application/json" id="data">{"origin":"archive","input":"# synthetic garden paths v1\ndays/2025-10-08.json\ndays/2025-10-09.json\ndays/2025-10-10.json\ndays/2025-10-11.json\ndays/2025-10-12.json\ndays/2025-10-13.json\ndays/2025-10-14.json\ndays/2025-10-15.json\ndays/2025-10-16.json\ndays/2025-10-17.json\ndays/2025-10-18.json\ndays/2025-10-19.json\ndays/2025-10-20.json\ndays/2025-10-21.json\ndays/2025-10-22.json\ndays/2025-10-23.json\ndays/2025-10-24.json\ndays/2025-10-25.json\ndays/2025-10-26.json\ndays/2025-10-27.json\ndays/2025-10-28.json\ndays/2025-10-29.json\ndays/2025-10-30.json\ndays/2025-10-31.json\ndays/2025-11-01.json\ndays/2025-11-02.json\ndays/2025-11-03.json\ndays/2025-11-04.json\ndays/2025-11-05.json\ndays/2025-11-06.json\ndays/2025-11-07.json\ndays/2025-11-08.json\ndays/2025-11-09.json\ndays/2025-11-10.json\ndays/2025-11-11.json\ndays/2025-11-12.json\ndays/2025-11-13.json\ndays/2025-11-14.json\ndays/2025-11-15.json\ndays/2025-11-16.json\ndays/2025-11-17.json\ndays/2025-11-18.json\ndays/2025-11-19.json\ndays/2025-11-20.json\ndays/2025-11-21.json\ndays/2025-11-22.json\ndays/2025-11-23.json\ndays/2025-11-24.json\ndays/2025-11-25.json\ndays/2025-11-26.json\ndays/2025-11-27.json\ndays/2025-11-28.json\ndays/2025-11-29.json\ndays/2025-11-30.json\ndays/2025-12-01.json\ndays/2025-12-02.json\ndays/2025-12-03.json\ndays/2025-12-04.json\ndays/2025-12-05.json\ndays/2025-12-06.json\ndays/2025-12-07.json\ndays/2025-12-08.json\ndays/2025-12-09.json\ndays/2025-12-10.json\ndays/2025-12-11.json\ndays/2025-12-12.json\ndays/2025-12-13.json\ndays/2025-12-14.json\ndays/2025-12-15.json\ndays/2025-12-16.json\ndays/2025-12-17.json\ndays/2025-12-18.json\ndays/2025-12-19.json\ndays/2025-12-20.json\ndays/2025-12-21.json\ndays/2025-12-22.json\ndays/2025-12-23.json\ndays/2025-12-24.json\ndays/2025-12-25.json\ndays/2025-12-26.json\ndays/2025-12-27.json\ndays/2025-12-28.json\ndays/2025-12-29.json\ndays/2025-12-30.json\ndays/2025-12-31.json\ndays/2026-01-01.json\ndays/2026-01-02.json\ndays/2026-01-03.json\ndays/2026-01-04.json\ndays/2026-01-05.json\ndays/2026-01-06.json\ndays/2026-01-07.json\ndays/2026-01-08.json\ndays/2026-01-09.json\ndays/2026-01-10.json\ndays/2026-01-11.json\ndays/2026-01-12.json\ndays/2026-01-13.json\ndays/2026-01-14.json\ndays/2026-01-15.json\ndays/2026-01-16.json\ndays/2026-01-17.json\ndays/2026-01-18.json\ndays/2026-01-19.json\ndays/2026-01-20.json\ndays/2026-01-21.json\ndays/2026-01-22.json\ndays/2026-01-23.json\ndays/2026-01-24.json\ndays/2026-01-25.json\ndays/2026-01-26.json\ndays/2026-01-27.json\ndays/2026-01-28.json\ndays/2026-01-29.json\ndays/2026-01-30.json\ndays/2026-01-31.json\ndays/2026-02-01.json\ndays/2026-02-02.json\ndays/2026-02-03.json\ndays/2026-02-04.json\ndays/2026-02-05.json\ndays/2026-02-06.json\ndays/2026-02-07.json\ndays/2026-02-08.json\ndays/2026-02-09.json\ndays/2026-02-10.json\ndays/2026-02-11.json\ndays/2026-02-12.json\ndays/2026-02-13.json\ndays/2026-02-14.json\ndays/2026-02-15.json\ndays/2026-02-16.json\ndays/2026-02-17.json\ndays/2026-02-18.json\ndays/2026-02-19.json\ndays/2026-02-20.json\ndays/2026-02-21.json\ndays/2026-02-22.json\ndays/2026-02-23.json\ndays/2026-02-24.json\ndays/2026-02-25.json\ndays/2026-02-26.json\ndays/2026-02-27.json\ndays/2026-02-28.json\ndays/2026-03-01.json\ndays/2026-03-02.json\ndays/2026-03-03.json\ndays/2026-03-04.json\ndays/2026-03-05.json\ndays/2026-03-06.json\ndays/2026-03-07.json\ndays/2026-03-08.json\ndays/2026-03-09.json\ndays/2026-03-10.json\ndays/2026-03-11.json\ndays/2026-03-12.json\ndays/2026-03-13.json\ndays/2026-03-14.json\ndays/2026-03-15.json\ndays/2026-03-16.json\ndays/2026-03-17.json\ndays/2026-03-18.json\ndays/2026-03-19.json\ndays/2026-03-20.json\ndays/2026-03-21.json\ndays/2026-03-22.json\ndays/2026-03-23.json\ndays/2026-03-24.json\ndays/2026-03-25.json\ndays/2026-03-26.json\ndays/2026-03-27.json\ndays/2026-03-28.json\ndays/2026-03-29.json\ndays/2026-03-30.json\ndays/2026-03-31.json\ndays/2026-04-01.json\ndays/2026-04-02.json\ndays/2026-04-03.json\ndays/2026-04-04.json\ndays/2026-04-05.json\ndays/2026-04-06.json\ndays/2026-04-07.json\ndays/2026-04-08.json\ndays/2026-04-09.json\ndays/2026-04-10.json\ndays/2026-04-11.json\ndays/2026-04-12.json\ndays/2026-04-13.json\ndays/2026-04-14.json\ndays/2026-04-15.json\ndays/2026-04-16.json\ndays/2026-04-17.json\ndays/2026-04-18.json\ndays/2026-04-19.json\ndays/2026-04-20.json\ndays/2026-04-21.json\ndays/2026-04-22.json\ndays/2026-04-23.json\ndays/2026-04-24.json\ndays/2026-04-25.json\ndays/2026-04-26.json\ndays/2026-04-27.json\ndays/2026-04-28.json\ndays/2026-04-29.json\ndays/2026-04-30.json\ndays/2026-05-01.json\ndays/2026-05-02.json\ndays/2026-05-03.json\ndays/2026-05-04.json\ndays/2026-05-05.json\ndays/2026-05-06.json\ndays/2026-05-07.json\ndays/2026-05-08.json\ndays/2026-05-09.json\ndays/2026-05-10.json\ndays/2026-05-11.json\ndays/2026-05-12.json\ndays/2026-05-13.json\ndays/2026-05-14.json\ndays/2026-05-15.json\ndays/2026-05-16.json\ndays/2026-05-17.json\ndays/2026-05-18.json\ndays/2026-05-19.json\ndays/2026-05-20.json\ndays/2026-05-21.json\ndays/2026-05-22.json\ndays/2026-05-23.json\ndays/2026-05-24.json\ndays/2026-05-25.json\ndays/2026-05-26.json\ndays/2026-05-27.json\ndays/2026-05-28.json\ndays/2026-05-29.json\ndays/2026-05-30.json\ndays/2026-05-31.json\ndays/2026-06-01.json\ndays/2026-06-02.json\ndays/2026-06-03.json\ndays/2026-06-04.json\ndays/2026-06-05.json\ndays/2026-06-06.json\ndays/2026-06-07.json\ndays/2026-06-08.json\ndays/2026-06-09.json\ndays/2026-06-10.json\ndays/2026-06-11.json\ndays/2026-06-12.json\ndays/2026-06-13.json\ndays/2026-06-14.json\ndays/2026-06-15.json\ndays/2026-06-16.json\ndays/2026-06-17.json\ndays/2026-06-18.json\ndays/2026-06-19.json\ndays/2026-06-20.json\ndays/2026-06-21.json\ndays/2026-06-22.json\ndays/2026-06-23.json\ndays/2026-06-24.json\ndays/2026-06-25.json\ndays/2026-06-26.json\ndays/2026-06-27.json\ndays/2026-06-28.json\ndays/2026-06-29.json\ndays/2026-06-30.json\ndays/2026-07-01.json\ndays/2026-07-02.json\ndays/2026-07-03.json\ndays/2026-07-04.json\ndays/2026-07-05.json\ndays/2026-07-06.json\ndays/2026-07-07.json\ndays/2026-07-08.json\ndays/2026-07-09.json\ndays/2026-07-10.json\ndays/2026-07-11.json\ndays/2026-07-12.json\ndays/2026-07-13.json\ndays/2026-07-14.json\ndays/2026-07-15.json\ndays/2026-07-16.json\ndays/2026-07-17.json\ndays/2026-07-18.json\ndays/2026-07-19.json\ndays/2026-07-20.json\ndays/2026-07-21.json\ndays/2026-07-22.json\ndays/2026-07-23.json\ndays/2026-07-24.json\ndays/2026-07-25.json\ndays/2026-07-26.json\ndays/2026-07-27.json\ndays/2026-07-28.json\ndays/2026-07-29.json\ndays/2026-07-30.json\ndays/2026-07-31.json\ndays/2026-08-01.json\ndays/2026-08-02.json\ndays/2026-08-03.json\ndays/2026-08-04.json\ndays/2026-08-05.json\ndays/2026-08-06.json\ndays/2026-08-07.json\ndays/2026-08-08.json\ndays/2026-08-09.json\ndays/2026-08-10.json\ndays/2026-08-11.json\ndays/2026-08-12.json\ndays/2026-08-13.json\ndays/2026-08-14.json\ndays/2026-08-15.json\ndays/2026-08-16.json\ndays/2026-08-17.json\ndays/2026-08-18.json\ndays/2026-08-19.json\ndays/2026-08-20.json\ndays/2026-08-21.json\ndays/2026-08-22.json\ndays/2026-08-23.json\ndays/2026-08-24.json\ndays/2026-08-25.json\ndays/2026-08-26.json\ndays/2026-08-27.json\ndays/2026-08-28.json\ndays/2026-08-29.json\ndays/2026-08-30.json\ndays/2026-08-31.json\ndays/2026-09-01.json\ndays/2026-09-02.json\ndays/2026-09-03.json\ndays/2026-09-04.json\ndays/2026-09-05.json\ndays/2026-09-06.json\ndays/2026-09-07.json\ndays/2026-09-08.json\ndays/2026-09-09.json\ndays/2026-09-10.json\ndays/2026-09-11.json\ndays/2026-09-12.json\ndays/2026-09-13.json\ndays/2026-09-14.json\ndays/2026-09-15.json\ndays/2026-09-16.json\ndays/2026-09-17.json\ndays/2026-09-18.json\ndays/2026-09-19.json\ndays/2026-09-20.json\ndays/2026-09-21.json\ndays/2026-09-22.json\ndays/2026-09-23.json\ndays/2026-09-24.json\ndays/2026-09-25.json\ndays/2026-09-26.json\ndays/2026-09-27.json\ndays/2026-09-28.json\ndays/2026-09-29.json\ndays/2026-09-30.json\ndays/2026-10-01.json\ndays/2026-10-02.json\ndays/2026-10-03.json\ndays/2026-10-04.json\ndays/2026-10-05.json\ndays/2026-10-06.json\ndays/2026-10-07.json\ndays/2026-10-08.json\ndays/2026-10-09.json\ndays/2026-10-10.json\ndays/2026-10-11.json\ndays/2026-10-12.json\ndays/2026-10-13.json\ndays/2026-10-14.json\ndays/2026-10-15.json\ndays/2026-10-16.json\ndays/2026-10-17.json\ndays/2026-10-18.json\ndays/2026-10-19.json\ndays/2026-10-20.json\ndays/2026-10-21.json\ndays/2026-10-22.json\ndays/2026-10-23.json\ndays/2026-10-24.json\ndays/2026-10-25.json\ndays/2026-10-26.json\ndays/2026-10-27.json\ndays/2026-10-28.json\ndays/2026-10-29.json\ndays/2026-10-30.json\ndays/2026-10-31.json\ndays/2026-11-01.json\ndays/2026-11-02.json\ndays/2026-11-03.json\ndays/2026-11-04.json\ndays/2026-11-05.json\ndays/2026-11-06.json\ndays/2026-11-07.json\ndays/2026-11-08.json\ndays/2026-11-09.json\ndays/2026-11-10.json\ndays/2026-11-11.json\ndays/2026-11-12.json\ndays/2026-11-13.json\ndays/2026-11-14.json\ndays/2026-11-15.json\ndays/2026-11-16.json\ndays/2026-11-17.json\ndays/2026-11-18.json\ndays/2026-11-19.json\ndays/2026-11-20.json\ndays/2026-11-21.json\ndays/2026-11-22.json\ndays/2026-11-23.json\ndays/2026-11-24.json\ndays/2026-11-25.json\nentries/2025-10-08/02.json\nentries/2025-10-08/03.json\nentries/2025-10-10/02.json\nentries/2025-10-11/02.json\nentries/2025-10-12/02.json\nentries/2025-10-13/02.json\nentries/2025-10-13/03.json\nentries/2025-10-13/04.json\nentries/2025-10-14/02.json\nentries/2025-10-14/03.json\nentries/2025-10-14/04.json\nentries/2025-10-14/05.json\nentries/2025-10-14/06.json\nentries/2025-10-14/07.json\nentries/2025-10-14/08.json\nentries/2025-10-14/09.json\nentries/2025-10-14/10.json\nentries/2025-10-14/11.json\nentries/2025-10-15/02.json\nentries/2025-10-15/03.json\nentries/2025-10-15/04.json\nentries/2025-10-15/05.json\nentries/2025-10-16/02.json\nentries/2025-10-16/03.json\nentries/2025-10-16/04.json\nentries/2025-10-16/05.json\nentries/2025-10-17/02.json\nentries/2025-10-17/03.json\nentries/2025-10-17/04.json\nentries/2025-10-17/05.json\nentries/2025-10-17/06.json\nentries/2025-10-17/07.json\nentries/2025-10-17/08.json\nentries/2025-10-17/09.json\nentries/2025-10-17/10.json\nentries/2025-10-17/11.json\nentries/2025-10-20/02.json\nentries/2025-10-20/03.json\nentries/2025-10-20/04.json\nentries/2025-10-20/05.json\nentries/2025-10-21/02.json\nentries/2025-10-21/03.json\nentries/2025-10-22/02.json\nentries/2025-10-22/03.json\nentries/2025-10-23/02.json\nentries/2025-10-23/03.json\nentries/2025-10-24/02.json\nentries/2025-10-24/03.json\nentries/2025-10-24/04.json\nentries/2025-10-26/02.json\nentries/2025-10-27/02.json\nentries/2025-10-27/03.json\nentries/2025-10-28/02.json\nentries/2025-10-28/03.json\nentries/2025-10-28/04.json\nentries/2025-10-28/05.json\nentries/2025-10-28/06.json\nentries/2025-10-28/07.json\nentries/2025-10-28/08.json\nentries/2025-10-28/09.json\nentries/2025-10-28/10.json\nentries/2025-10-29/02.json\nentries/2025-10-29/03.json\nentries/2025-10-29/04.json\nentries/2025-10-30/02.json\nentries/2025-10-30/03.json\nentries/2025-10-30/04.json\nentries/2025-10-30/05.json\nentries/2025-10-30/06.json\nentries/2025-10-30/07.json\nentries/2025-10-30/08.json\nentries/2025-10-30/09.json\nentries/2025-10-31/02.json\nentries/2025-10-31/03.json\nentries/2025-10-31/04.json\nentries/2025-10-31/05.json\nentries/2025-11-03/02.json\nentries/2025-11-03/03.json\nentries/2025-11-03/04.json\nentries/2025-11-04/02.json\nentries/2025-11-04/03.json\nentries/2025-11-04/04.json\nentries/2025-11-04/05.json\nentries/2025-11-04/06.json\nentries/2025-11-04/07.json\nentries/2025-11-04/08.json\nentries/2025-11-04/09.json\nentries/2025-11-04/10.json\nentries/2025-11-04/11.json\nentries/2025-11-04/12.json\nentries/2025-11-05/02.json\nentries/2025-11-05/03.json\nentries/2025-11-05/04.json\nentries/2025-11-05/05.json\nentries/2025-11-06/02.json\nentries/2025-11-07/02.json\nentries/2025-11-07/03.json\nentries/2025-11-07/04.json\nentries/2025-11-07/05.json\nentries/2025-11-07/06.json\nentries/2025-11-08/02.json\nentries/2025-11-09/02.json\nentries/2025-11-11/02.json\nentries/2025-11-11/03.json\nentries/2025-11-12/02.json\nentries/2025-11-12/03.json\nentries/2025-11-12/04.json\nentries/2025-11-12/05.json\nentries/2025-11-13/02.json\nentries/2025-11-13/03.json\nentries/2025-11-14/02.json\nentries/2025-11-17/02.json\nentries/2025-11-17/03.json\nentries/2025-11-17/04.json\nentries/2025-11-18/02.json\nentries/2025-11-19/02.json\nentries/2025-11-19/03.json\nentries/2025-11-20/02.json\nentries/2025-11-20/03.json\nentries/2025-11-24/02.json\nentries/2025-11-24/03.json\nentries/2025-11-24/04.json\nentries/2025-11-24/05.json\nentries/2025-11-24/06.json\nentries/2025-11-24/07.json\nentries/2025-11-24/08.json\nentries/2025-11-25/02.json\nentries/2025-11-25/03.json\nentries/2025-11-25/04.json\nentries/2025-11-25/05.json\nentries/2025-11-26/02.json\nentries/2025-11-26/03.json\nentries/2025-11-27/02.json\nentries/2025-11-27/03.json\nentries/2025-11-27/04.json\nentries/2025-12-01/02.json\nentries/2025-12-01/03.json\nentries/2025-12-01/04.json\nentries/2025-12-02/02.json\nentries/2025-12-02/03.json\nentries/2025-12-02/04.json\nentries/2025-12-02/05.json\nentries/2025-12-03/02.json\nentries/2025-12-03/03.json\nentries/2025-12-03/04.json\nentries/2025-12-04/02.json\nentries/2025-12-04/03.json\nentries/2025-12-05/02.json\nentries/2025-12-05/03.json\nentries/2025-12-05/04.json\nentries/2025-12-08/02.json\nentries/2025-12-08/03.json\nentries/2025-12-08/04.json\nentries/2025-12-08/05.json\nentries/2025-12-08/06.json\nentries/2025-12-08/07.json\nentries/2025-12-09/02.json\nentries/2025-12-09/03.json\nentries/2025-12-10/02.json\nentries/2025-12-11/02.json\nentries/2025-12-11/03.json\nentries/2025-12-12/02.json\nentries/2025-12-12/03.json\nentries/2025-12-15/02.json\nentries/2025-12-15/03.json\nentries/2025-12-15/04.json\nentries/2025-12-15/05.json\nentries/2025-12-15/06.json\nentries/2025-12-15/07.json\nentries/2025-12-15/08.json\nentries/2025-12-15/09.json\nentries/2025-12-15/10.json\nentries/2025-12-15/11.json\nentries/2025-12-16/02.json\nentries/2025-12-16/03.json\nentries/2025-12-17/02.json\nentries/2025-12-17/03.json\nentries/2025-12-18/02.json\nentries/2025-12-18/03.json\nentries/2025-12-18/04.json\nentries/2025-12-18/05.json\nentries/2025-12-18/06.json\nentries/2025-12-18/07.json\nentries/2025-12-18/08.json\nentries/2025-12-18/09.json\nentries/2025-12-18/10.json\nentries/2025-12-19/02.json\nentries/2025-12-19/03.json\nentries/2025-12-19/04.json\nentries/2025-12-20/02.json\nentries/2025-12-21/02.json\nentries/2025-12-21/03.json\nentries/2025-12-21/04.json\nentries/2025-12-21/05.json\nentries/2025-12-21/06.json\nentries/2025-12-21/07.json\nentries/2025-12-21/08.json\nentries/2025-12-21/09.json\nentries/2025-12-22/02.json\nentries/2025-12-22/03.json\nentries/2025-12-22/04.json\nentries/2025-12-23/02.json\nentries/2025-12-24/02.json\nentries/2025-12-24/03.json\nentries/2025-12-24/04.json\nentries/2025-12-24/05.json\nentries/2025-12-24/06.json\nentries/2025-12-24/07.json\nentries/2025-12-24/08.json\nentries/2025-12-25/02.json\nentries/2025-12-26/02.json\nentries/2025-12-27/02.json\nentries/2025-12-27/03.json\nentries/2025-12-28/02.json\nentries/2025-12-29/02.json\nentries/2025-12-30/02.json\nentries/2025-12-30/03.json\nentries/2025-12-30/04.json\nentries/2025-12-30/05.json\nentries/2025-12-30/06.json\nentries/2025-12-31/02.json\nentries/2025-12-31/03.json\nentries/2025-12-31/04.json\nentries/2026-01-01/02.json\nentries/2026-01-01/03.json\nentries/2026-01-02/02.json\nentries/2026-01-04/02.json\nentries/2026-01-04/03.json\nentries/2026-01-04/04.json\nentries/2026-01-04/05.json\nentries/2026-01-04/06.json\nentries/2026-01-04/07.json\nentries/2026-01-04/08.json\nentries/2026-01-05/02.json\nentries/2026-01-05/03.json\nentries/2026-01-05/04.json\nentries/2026-01-06/02.json\nentries/2026-01-06/03.json\nentries/2026-01-06/04.json\nentries/2026-01-06/05.json\nentries/2026-01-07/02.json\nentries/2026-01-07/03.json\nentries/2026-01-07/04.json\nentries/2026-01-08/02.json\nentries/2026-01-08/03.json\nentries/2026-01-09/02.json\nentries/2026-01-09/03.json\nentries/2026-01-09/04.json\nentries/2026-01-09/05.json\nentries/2026-01-10/02.json\nentries/2026-01-12/02.json\nentries/2026-01-12/03.json\nentries/2026-01-12/04.json\nentries/2026-01-13/02.json\nentries/2026-01-13/03.json\nentries/2026-01-13/04.json\nentries/2026-01-13/05.json\nentries/2026-01-13/06.json\nentries/2026-01-13/07.json\nentries/2026-01-14/02.json\nentries/2026-01-15/02.json\nentries/2026-01-15/03.json\nentries/2026-01-16/02.json\nentries/2026-01-16/03.json\nentries/2026-01-18/02.json\nentries/2026-01-18/03.json\nentries/2026-01-19/02.json\nentries/2026-01-19/03.json\nentries/2026-01-19/04.json\nentries/2026-01-20/02.json\nentries/2026-01-20/03.json\nentries/2026-01-20/04.json\nentries/2026-01-21/02.json\nentries/2026-01-22/02.json\nentries/2026-01-23/02.json\nentries/2026-01-23/03.json\nentries/2026-01-24/02.json\nentries/2026-01-24/03.json\nentries/2026-01-25/02.json\nentries/2026-01-26/02.json\nentries/2026-01-27/02.json\nentries/2026-01-27/03.json\nentries/2026-01-29/02.json\nentries/2026-01-30/02.json\nentries/2026-01-30/03.json\nentries/2026-02-01/02.json\nentries/2026-02-02/02.json\nentries/2026-02-02/03.json\nentries/2026-02-02/04.json\nentries/2026-02-02/05.json\nentries/2026-02-02/06.json\nentries/2026-02-03/02.json\nentries/2026-02-03/03.json\nentries/2026-02-03/04.json\nentries/2026-02-04/02.json\nentries/2026-02-04/03.json\nentries/2026-02-04/04.json\nentries/2026-02-06/02.json\nentries/2026-02-07/02.json\nentries/2026-02-07/03.json\nentries/2026-02-09/02.json\nentries/2026-02-09/03.json\nentries/2026-02-10/02.json\nentries/2026-02-10/03.json\nentries/2026-02-11/02.json\nentries/2026-02-11/03.json\nentries/2026-02-11/04.json\nentries/2026-02-11/05.json\nentries/2026-02-12/02.json\nentries/2026-02-13/02.json\nentries/2026-02-13/03.json\nentries/2026-02-13/04.json\nentries/2026-02-13/05.json\nentries/2026-02-13/06.json\nentries/2026-02-13/07.json\nentries/2026-02-13/08.json\nentries/2026-02-13/09.json\nentries/2026-02-13/10.json\nentries/2026-02-13/11.json\nentries/2026-02-15/02.json\nentries/2026-02-15/03.json\nentries/2026-02-15/04.json\nentries/2026-02-15/05.json\nentries/2026-02-15/06.json\nentries/2026-02-15/07.json\nentries/2026-02-16/02.json\nentries/2026-02-16/03.json\nentries/2026-02-17/02.json\nentries/2026-02-18/02.json\nentries/2026-02-18/03.json\nentries/2026-02-19/02.json\nentries/2026-02-19/03.json\nentries/2026-02-19/04.json\nentries/2026-02-19/05.json\nentries/2026-02-20/02.json\nentries/2026-02-20/03.json\nentries/2026-02-20/04.json\nentries/2026-02-20/05.json\nentries/2026-02-20/06.json\nentries/2026-02-20/07.json\nentries/2026-02-20/08.json\nentries/2026-02-20/09.json\nentries/2026-02-20/10.json\nentries/2026-02-20/11.json\nentries/2026-02-22/02.json\nentries/2026-02-22/03.json\nentries/2026-02-23/02.json\nentries/2026-02-23/03.json\nentries/2026-02-24/02.json\nentries/2026-02-25/02.json\nentries/2026-02-25/03.json\nentries/2026-02-26/02.json\nentries/2026-02-26/03.json\nentries/2026-02-27/02.json\nentries/2026-02-27/03.json\nentries/2026-02-27/04.json\nentries/2026-02-27/05.json\nentries/2026-02-28/02.json\nentries/2026-03-01/02.json\nentries/2026-03-02/02.json\nentries/2026-03-02/03.json\nentries/2026-03-02/04.json\nentries/2026-03-03/02.json\nentries/2026-03-03/03.json\nentries/2026-03-03/04.json\nentries/2026-03-04/02.json\nentries/2026-03-04/03.json\nentries/2026-03-04/04.json\nentries/2026-03-05/02.json\nentries/2026-03-05/03.json\nentries/2026-03-07/02.json\nentries/2026-03-07/03.json\nentries/2026-03-07/04.json\nentries/2026-03-07/05.json\nentries/2026-03-07/06.json\nentries/2026-03-09/02.json\nentries/2026-03-09/03.json\nentries/2026-03-10/02.json\nentries/2026-03-10/03.json\nentries/2026-03-10/04.json\nentries/2026-03-10/05.json\nentries/2026-03-11/02.json\nentries/2026-03-11/03.json\nentries/2026-03-11/04.json\nentries/2026-03-11/05.json\nentries/2026-03-12/02.json\nentries/2026-03-12/03.json\nentries/2026-03-12/04.json\nentries/2026-03-12/05.json\nentries/2026-03-12/06.json\nentries/2026-03-12/07.json\nentries/2026-03-12/08.json\nentries/2026-03-12/09.json\nentries/2026-03-13/02.json\nentries/2026-03-15/02.json\nentries/2026-03-16/02.json\nentries/2026-03-16/03.json\nentries/2026-03-16/04.json\nentries/2026-03-16/05.json\nentries/2026-03-16/06.json\nentries/2026-03-16/07.json\nentries/2026-03-17/02.json\nentries/2026-03-18/02.json\nentries/2026-03-18/03.json\nentries/2026-03-18/04.json\nentries/2026-03-19/02.json\nentries/2026-03-19/03.json\nentries/2026-03-20/02.json\nentries/2026-03-21/02.json\nentries/2026-03-21/03.json\nentries/2026-03-21/04.json\nentries/2026-03-21/05.json\nentries/2026-03-23/02.json\nentries/2026-03-23/03.json\nentries/2026-03-23/04.json\nentries/2026-03-23/05.json\nentries/2026-03-24/02.json\nentries/2026-03-24/03.json\nentries/2026-03-24/04.json\nentries/2026-03-24/05.json\nentries/2026-03-24/06.json\nentries/2026-03-24/07.json\nentries/2026-03-24/08.json\nentries/2026-03-24/09.json\nentries/2026-03-25/02.json\nentries/2026-03-26/02.json\nentries/2026-03-26/03.json\nentries/2026-03-27/02.json\nentries/2026-03-27/03.json\nentries/2026-03-27/04.json\nentries/2026-03-27/05.json\nentries/2026-03-27/06.json\nentries/2026-03-27/07.json\nentries/2026-03-27/08.json\nentries/2026-03-27/09.json\nentries/2026-03-27/10.json\nentries/2026-03-30/02.json\nentries/2026-03-31/02.json\nentries/2026-03-31/03.json\nentries/2026-03-31/04.json\nentries/2026-04-01/02.json\nentries/2026-04-01/03.json\nentries/2026-04-02/02.json\nentries/2026-04-02/03.json\nentries/2026-04-02/04.json\nentries/2026-04-02/05.json\nentries/2026-04-03/02.json\nentries/2026-04-03/03.json\nentries/2026-04-03/04.json\nentries/2026-04-04/02.json\nentries/2026-04-06/02.json\nentries/2026-04-06/03.json\nentries/2026-04-07/02.json\nentries/2026-04-07/03.json\nentries/2026-04-07/04.json\nentries/2026-04-08/02.json\nentries/2026-04-08/03.json\nentries/2026-04-08/04.json\nentries/2026-04-09/02.json\nentries/2026-04-09/03.json\nentries/2026-04-09/04.json\nentries/2026-04-09/05.json\nentries/2026-04-10/02.json\nentries/2026-04-10/03.json\nentries/2026-04-12/02.json\nentries/2026-04-12/03.json\nentries/2026-04-13/02.json\nentries/2026-04-14/02.json\nentries/2026-04-14/03.json\nentries/2026-04-14/04.json\nentries/2026-04-14/05.json\nentries/2026-04-14/06.json\nentries/2026-04-14/07.json\nentries/2026-04-14/08.json\nentries/2026-04-14/09.json\nentries/2026-04-14/10.json\nentries/2026-04-15/02.json\nentries/2026-04-15/03.json\nentries/2026-04-15/04.json\nentries/2026-04-15/05.json\nentries/2026-04-16/02.json\nentries/2026-04-16/03.json\nentries/2026-04-16/04.json\nentries/2026-04-16/05.json\nentries/2026-04-17/02.json\nentries/2026-04-18/02.json\nentries/2026-04-18/03.json\nentries/2026-04-19/02.json\nentries/2026-04-19/03.json\nentries/2026-04-20/02.json\nentries/2026-04-20/03.json\nentries/2026-04-21/02.json\nentries/2026-04-22/02.json\nentries/2026-04-22/03.json\nentries/2026-04-23/02.json\nentries/2026-04-23/03.json\nentries/2026-04-27/02.json\nentries/2026-04-28/02.json\nentries/2026-04-28/03.json\nentries/2026-04-28/04.json\nentries/2026-04-29/02.json\nentries/2026-04-30/02.json\nentries/2026-05-01/02.json\nentries/2026-05-01/03.json\nentries/2026-05-02/02.json\nentries/2026-05-03/02.json\nentries/2026-05-03/03.json\nentries/2026-05-03/04.json\nentries/2026-05-03/05.json\nentries/2026-05-03/06.json\nentries/2026-05-03/07.json\nentries/2026-05-04/02.json\nentries/2026-05-04/03.json\nentries/2026-05-05/02.json\nentries/2026-05-06/02.json\nentries/2026-05-06/03.json\nentries/2026-05-06/04.json\nentries/2026-05-06/05.json\nentries/2026-05-07/02.json\nentries/2026-05-08/02.json\nentries/2026-05-08/03.json\nentries/2026-05-08/04.json\nentries/2026-05-08/05.json\nentries/2026-05-11/02.json\nentries/2026-05-11/03.json\nentries/2026-05-11/04.json\nentries/2026-05-11/05.json\nentries/2026-05-11/06.json\nentries/2026-05-11/07.json\nentries/2026-05-11/08.json\nentries/2026-05-11/09.json\nentries/2026-05-11/10.json\nentries/2026-05-11/11.json\nentries/2026-05-12/02.json\nentries/2026-05-12/03.json\nentries/2026-05-13/02.json\nentries/2026-05-13/03.json\nentries/2026-05-13/04.json\nentries/2026-05-14/02.json\nentries/2026-05-14/03.json\nentries/2026-05-14/04.json\nentries/2026-05-14/05.json\nentries/2026-05-15/02.json\nentries/2026-05-15/03.json\nentries/2026-05-15/04.json\nentries/2026-05-15/05.json\nentries/2026-05-16/02.json\nentries/2026-05-17/02.json\nentries/2026-05-17/03.json\nentries/2026-05-18/02.json\nentries/2026-05-18/03.json\nentries/2026-05-18/04.json\nentries/2026-05-19/02.json\nentries/2026-05-19/03.json\nentries/2026-05-19/04.json\nentries/2026-05-19/05.json\nentries/2026-05-19/06.json\nentries/2026-05-19/07.json\nentries/2026-05-19/08.json\nentries/2026-05-19/09.json\nentries/2026-05-19/10.json\nentries/2026-05-19/11.json\nentries/2026-05-19/12.json\nentries/2026-05-20/02.json\nentries/2026-05-20/03.json\nentries/2026-05-20/04.json\nentries/2026-05-20/05.json\nentries/2026-05-20/06.json\nentries/2026-05-21/02.json\nentries/2026-05-22/02.json\nentries/2026-05-22/03.json\nentries/2026-05-22/04.json\nentries/2026-05-22/05.json\nentries/2026-05-22/06.json\nentries/2026-05-25/02.json\nentries/2026-05-25/03.json\nentries/2026-05-25/04.json\nentries/2026-05-25/05.json\nentries/2026-05-25/06.json\nentries/2026-05-25/07.json\nentries/2026-05-25/08.json\nentries/2026-05-26/02.json\nentries/2026-05-26/03.json\nentries/2026-05-26/04.json\nentries/2026-05-26/05.json\nentries/2026-05-27/02.json\nentries/2026-05-27/03.json\nentries/2026-05-28/02.json\nentries/2026-05-28/03.json\nentries/2026-05-29/02.json\nentries/2026-05-29/03.json\nentries/2026-05-29/04.json\nentries/2026-05-30/02.json\nentries/2026-05-30/03.json\nentries/2026-06-01/02.json\nentries/2026-06-01/03.json\nentries/2026-06-02/02.json\nentries/2026-06-02/03.json\nentries/2026-06-02/04.json\nentries/2026-06-03/02.json\nentries/2026-06-03/03.json\nentries/2026-06-04/02.json\nentries/2026-06-04/03.json\nentries/2026-06-05/02.json\nentries/2026-06-05/03.json\nentries/2026-06-05/04.json\nentries/2026-06-06/02.json\nentries/2026-06-08/02.json\nentries/2026-06-08/03.json\nentries/2026-06-08/04.json\nentries/2026-06-09/02.json\nentries/2026-06-09/03.json\nentries/2026-06-09/04.json\nentries/2026-06-09/05.json\nentries/2026-06-10/02.json\nentries/2026-06-10/03.json\nentries/2026-06-11/02.json\nentries/2026-06-11/03.json\nentries/2026-06-11/04.json\nentries/2026-06-11/05.json\nentries/2026-06-11/06.json\nentries/2026-06-11/07.json\nentries/2026-06-11/08.json\nentries/2026-06-12/02.json\nentries/2026-06-13/02.json\nentries/2026-06-13/03.json\nentries/2026-06-15/02.json\nentries/2026-06-16/02.json\nentries/2026-06-16/03.json\nentries/2026-06-16/04.json\nentries/2026-06-16/05.json\nentries/2026-06-16/06.json\nentries/2026-06-16/07.json\nentries/2026-06-16/08.json\nentries/2026-06-16/09.json\nentries/2026-06-16/10.json\nentries/2026-06-16/11.json\nentries/2026-06-17/02.json\nentries/2026-06-17/03.json\nentries/2026-06-17/04.json\nentries/2026-06-17/05.json\nentries/2026-06-17/06.json\nentries/2026-06-17/07.json\nentries/2026-06-17/08.json\nentries/2026-06-17/09.json\nentries/2026-06-17/10.json\nentries/2026-06-17/11.json\nentries/2026-06-17/12.json\nentries/2026-06-18/02.json\nentries/2026-06-18/03.json\nentries/2026-06-18/04.json\nentries/2026-06-19/02.json\nentries/2026-06-19/03.json\nentries/2026-06-21/02.json\nentries/2026-06-21/03.json\nentries/2026-06-22/02.json\nentries/2026-06-22/03.json\nentries/2026-06-22/04.json\nentries/2026-06-23/02.json\nentries/2026-06-23/03.json\nentries/2026-06-23/04.json\nentries/2026-06-23/05.json\nentries/2026-06-24/02.json\nentries/2026-06-24/03.json\nentries/2026-06-24/04.json\nentries/2026-06-24/05.json\nentries/2026-06-25/02.json\nentries/2026-06-25/03.json\nentries/2026-06-25/04.json\nentries/2026-06-25/05.json\nentries/2026-06-25/06.json\nentries/2026-06-25/07.json\nentries/2026-06-25/08.json\nentries/2026-06-25/09.json\nentries/2026-06-26/02.json\nentries/2026-06-26/03.json\nentries/2026-06-26/04.json\nentries/2026-06-26/05.json\nentries/2026-06-27/02.json\nentries/2026-06-27/03.json\nentries/2026-06-27/04.json\nentries/2026-06-27/05.json\nentries/2026-06-27/06.json\nentries/2026-06-27/07.json\nentries/2026-06-28/02.json\nentries/2026-06-28/03.json\nentries/2026-06-29/02.json\nentries/2026-06-29/03.json\nentries/2026-06-29/04.json\nentries/2026-06-30/02.json\nentries/2026-07-01/02.json\nentries/2026-07-01/03.json\nentries/2026-07-01/04.json\nentries/2026-07-01/05.json\nentries/2026-07-02/02.json\nentries/2026-07-02/03.json\nentries/2026-07-02/04.json\nentries/2026-07-02/05.json\nentries/2026-07-02/06.json\nentries/2026-07-02/07.json\nentries/2026-07-02/08.json\nentries/2026-07-02/09.json\nentries/2026-07-02/10.json\nentries/2026-07-03/02.json\nentries/2026-07-03/03.json\nentries/2026-07-03/04.json\nentries/2026-07-04/02.json\nentries/2026-07-05/02.json\nentries/2026-07-06/02.json\nentries/2026-07-06/03.json\nentries/2026-07-06/04.json\nentries/2026-07-07/02.json\nentries/2026-07-07/03.json\nentries/2026-07-07/04.json\nentries/2026-07-07/05.json\nentries/2026-07-10/02.json\nentries/2026-07-10/03.json\nentries/2026-07-10/04.json\nentries/2026-07-10/05.json\nentries/2026-07-11/02.json\nentries/2026-07-11/03.json\nentries/2026-07-11/04.json\nentries/2026-07-11/05.json\nentries/2026-07-13/02.json\nentries/2026-07-13/03.json\nentries/2026-07-13/04.json\nentries/2026-07-14/02.json\nentries/2026-07-14/03.json\nentries/2026-07-14/04.json\nentries/2026-07-14/05.json\nentries/2026-07-14/06.json\nentries/2026-07-15/02.json\nentries/2026-07-15/03.json\nentries/2026-07-15/04.json\nentries/2026-07-15/05.json\nentries/2026-07-15/06.json\nentries/2026-07-15/07.json\nentries/2026-07-15/08.json\nentries/2026-07-15/09.json\nentries/2026-07-15/10.json\nentries/2026-07-15/11.json\nentries/2026-07-16/02.json\nentries/2026-07-16/03.json\nentries/2026-07-16/04.json\nentries/2026-07-16/05.json\nentries/2026-07-16/06.json\nentries/2026-07-16/07.json\nentries/2026-07-16/08.json\nentries/2026-07-16/09.json\nentries/2026-07-16/10.json\nentries/2026-07-16/11.json\nentries/2026-07-16/12.json\nentries/2026-07-17/02.json\nentries/2026-07-17/03.json\nentries/2026-07-17/04.json\nentries/2026-07-17/05.json\nentries/2026-07-17/06.json\nentries/2026-07-18/02.json\nentries/2026-07-19/02.json\nentries/2026-07-19/03.json\nentries/2026-07-20/02.json\nentries/2026-07-20/03.json\nentries/2026-07-20/04.json\nentries/2026-07-21/02.json\nentries/2026-07-21/03.json\nentries/2026-07-21/04.json\nentries/2026-07-21/05.json\nentries/2026-07-22/02.json\nentries/2026-07-22/03.json\nentries/2026-07-22/04.json\nentries/2026-07-22/05.json\nentries/2026-07-22/06.json\nentries/2026-07-22/07.json\nentries/2026-07-22/08.json\nentries/2026-07-22/09.json\nentries/2026-07-22/10.json\nentries/2026-07-23/02.json\nentries/2026-07-23/03.json\nentries/2026-07-24/02.json\nentries/2026-07-24/03.json\nentries/2026-07-26/02.json\nentries/2026-07-26/03.json\nentries/2026-07-27/02.json\nentries/2026-07-27/03.json\nentries/2026-07-27/04.json\nentries/2026-07-27/05.json\nentries/2026-07-27/06.json\nentries/2026-07-27/07.json\nentries/2026-07-27/08.json\nentries/2026-07-27/09.json\nentries/2026-07-27/10.json\nentries/2026-07-28/02.json\nentries/2026-07-28/03.json\nentries/2026-07-28/04.json\nentries/2026-07-29/02.json\nentries/2026-07-30/02.json\nentries/2026-07-30/03.json\nentries/2026-07-31/02.json\nentries/2026-07-31/03.json\nentries/2026-08-02/02.json\nentries/2026-08-02/03.json\nentries/2026-08-03/02.json\nentries/2026-08-03/03.json\nentries/2026-08-03/04.json\nentries/2026-08-03/05.json\nentries/2026-08-03/06.json\nentries/2026-08-03/07.json\nentries/2026-08-03/08.json\nentries/2026-08-03/09.json\nentries/2026-08-03/10.json\nentries/2026-08-03/11.json\nentries/2026-08-03/12.json\nentries/2026-08-04/02.json\nentries/2026-08-05/02.json\nentries/2026-08-06/02.json\nentries/2026-08-06/03.json\nentries/2026-08-07/02.json\nentries/2026-08-07/03.json\nentries/2026-08-07/04.json\nentries/2026-08-08/02.json\nentries/2026-08-08/03.json\nentries/2026-08-10/02.json\nentries/2026-08-11/02.json\nentries/2026-08-12/02.json\nentries/2026-08-12/03.json\nentries/2026-08-13/02.json\nentries/2026-08-15/02.json\nentries/2026-08-17/02.json\nentries/2026-08-19/02.json\nentries/2026-08-19/03.json\nentries/2026-08-19/04.json\nentries/2026-08-21/02.json\nentries/2026-08-22/02.json\nentries/2026-08-24/02.json\nentries/2026-08-24/03.json\nentries/2026-08-25/02.json\nentries/2026-08-26/02.json\nentries/2026-08-26/03.json\nentries/2026-08-26/04.json\nentries/2026-08-27/02.json\nentries/2026-08-27/03.json\nentries/2026-08-28/02.json\nentries/2026-08-28/03.json\nentries/2026-08-28/04.json\nentries/2026-08-28/05.json\nentries/2026-08-29/02.json\nentries/2026-08-30/02.json\nentries/2026-08-30/03.json\nentries/2026-08-30/04.json\nentries/2026-08-30/05.json\nentries/2026-08-30/06.json\nentries/2026-08-30/07.json\nentries/2026-08-31/02.json\nentries/2026-08-31/03.json\nentries/2026-08-31/04.json\nentries/2026-08-31/05.json\nentries/2026-09-01/02.json\nentries/2026-09-01/03.json\nentries/2026-09-01/04.json\nentries/2026-09-01/05.json\nentries/2026-09-02/02.json\nentries/2026-09-03/02.json\nentries/2026-09-03/03.json\nentries/2026-09-03/04.json\nentries/2026-09-03/05.json\nentries/2026-09-04/02.json\nentries/2026-09-04/03.json\nentries/2026-09-04/04.json\nentries/2026-09-04/05.json\nentries/2026-09-06/02.json\nentries/2026-09-07/02.json\nentries/2026-09-07/03.json\nentries/2026-09-07/04.json\nentries/2026-09-07/05.json\nentries/2026-09-07/06.json\nentries/2026-09-07/07.json\nentries/2026-09-07/08.json\nentries/2026-09-08/02.json\nentries/2026-09-08/03.json\nentries/2026-09-09/02.json\nentries/2026-09-09/03.json\nentries/2026-09-09/04.json\nentries/2026-09-10/02.json\nentries/2026-09-10/03.json\nentries/2026-09-11/02.json\nentries/2026-09-11/03.json\nentries/2026-09-12/02.json\nentries/2026-09-12/03.json\nentries/2026-09-12/04.json\nentries/2026-09-12/05.json\nentries/2026-09-14/02.json\nentries/2026-09-14/03.json\nentries/2026-09-15/02.json\nentries/2026-09-16/02.json\nentries/2026-09-16/03.json\nentries/2026-09-16/04.json\nentries/2026-09-17/02.json\nentries/2026-09-17/03.json\nentries/2026-09-17/04.json\nentries/2026-09-18/02.json\nentries/2026-09-18/03.json\nentries/2026-09-18/04.json\nentries/2026-09-19/02.json\nentries/2026-09-21/02.json\nentries/2026-09-21/03.json\nentries/2026-09-21/04.json\nentries/2026-09-22/02.json\nentries/2026-09-22/03.json\nentries/2026-09-22/04.json\nentries/2026-09-22/05.json\nentries/2026-09-23/02.json\nentries/2026-09-23/03.json\nentries/2026-09-24/02.json\nentries/2026-09-24/03.json\nentries/2026-09-24/04.json\nentries/2026-09-24/05.json\nentries/2026-09-24/06.json\nentries/2026-09-24/07.json\nentries/2026-09-25/02.json\nentries/2026-09-25/03.json\nentries/2026-09-26/02.json\nentries/2026-09-26/03.json\nentries/2026-09-27/02.json\nentries/2026-09-27/03.json\nentries/2026-09-28/02.json\nentries/2026-09-29/02.json\nentries/2026-09-29/03.json\nentries/2026-09-30/02.json\nentries/2026-09-30/03.json\nentries/2026-10-01/02.json\nentries/2026-10-02/02.json\nentries/2026-10-02/03.json\nentries/2026-10-04/02.json\nentries/2026-10-05/02.json\nentries/2026-10-05/03.json\nentries/2026-10-05/04.json\nentries/2026-10-05/05.json\nentries/2026-10-06/02.json\nentries/2026-10-06/03.json\nentries/2026-10-06/04.json\nentries/2026-10-06/05.json\nentries/2026-10-06/06.json\nentries/2026-10-07/02.json\nentries/2026-10-07/03.json\nentries/2026-10-07/04.json\nentries/2026-10-07/05.json\nentries/2026-10-08/02.json\nentries/2026-10-08/03.json\nentries/2026-10-08/04.json\nentries/2026-10-08/05.json\nentries/2026-10-09/02.json\nentries/2026-10-09/03.json\nentries/2026-10-09/04.json\nentries/2026-10-09/05.json\nentries/2026-10-09/06.json\nentries/2026-10-09/07.json\nentries/2026-10-09/08.json\nentries/2026-10-09/09.json\nentries/2026-10-09/10.json\nentries/2026-10-09/11.json\nentries/2026-10-09/12.json\nentries/2026-10-12/02.json\nentries/2026-10-13/02.json\nentries/2026-10-13/03.json\nentries/2026-10-13/04.json\nentries/2026-10-14/02.json\nentries/2026-10-14/03.json\nentries/2026-10-15/02.json\nentries/2026-10-16/02.json\nentries/2026-10-16/03.json\nentries/2026-10-16/04.json\nentries/2026-10-19/02.json\nentries/2026-10-19/03.json\nentries/2026-10-19/04.json\nentries/2026-10-19/05.json\nentries/2026-10-19/06.json\nentries/2026-10-20/02.json\nentries/2026-10-20/03.json\nentries/2026-10-20/04.json\nentries/2026-10-20/05.json\nentries/2026-10-20/06.json\nentries/2026-10-21/02.json\nentries/2026-10-21/03.json\nentries/2026-10-21/04.json\nentries/2026-10-21/05.json\nentries/2026-10-22/02.json\nentries/2026-10-22/03.json\nentries/2026-10-23/02.json\nentries/2026-10-23/03.json\nentries/2026-10-24/02.json\nentries/2026-10-25/02.json\nentries/2026-10-25/03.json\nentries/2026-10-26/02.json\nentries/2026-10-26/03.json\nentries/2026-10-27/02.json\nentries/2026-10-27/03.json\nentries/2026-10-27/04.json\nentries/2026-10-28/02.json\nentries/2026-10-28/03.json\nentries/2026-10-28/04.json\nentries/2026-10-28/05.json\nentries/2026-10-28/06.json\nentries/2026-10-28/07.json\nentries/2026-10-29/02.json\nentries/2026-10-29/03.json\nentries/2026-10-29/04.json\nentries/2026-10-30/02.json\nentries/2026-10-30/03.json\nentries/2026-10-30/04.json\nentries/2026-11-02/02.json\nentries/2026-11-02/03.json\nentries/2026-11-02/04.json\nentries/2026-11-03/02.json\nentries/2026-11-03/03.json\nentries/2026-11-03/04.json\nentries/2026-11-03/05.json\nentries/2026-11-03/06.json\nentries/2026-11-03/07.json\nentries/2026-11-04/02.json\nentries/2026-11-04/03.json\nentries/2026-11-04/04.json\nentries/2026-11-04/05.json\nentries/2026-11-04/06.json\nentries/2026-11-04/07.json\nentries/2026-11-05/02.json\nentries/2026-11-05/03.json\nentries/2026-11-05/04.json\nentries/2026-11-06/02.json\nentries/2026-11-06/03.json\nentries/2026-11-08/02.json\nentries/2026-11-09/02.json\nentries/2026-11-09/03.json\nentries/2026-11-09/04.json\nentries/2026-11-09/05.json\nentries/2026-11-10/02.json\nentries/2026-11-10/03.json\nentries/2026-11-11/02.json\nentries/2026-11-11/03.json\nentries/2026-11-11/04.json\nentries/2026-11-12/02.json\nentries/2026-11-12/03.json\nentries/2026-11-12/04.json\nentries/2026-11-12/05.json\nentries/2026-11-14/02.json\nentries/2026-11-14/03.json\nentries/2026-11-14/04.json\nentries/2026-11-14/05.json\nentries/2026-11-14/06.json\nentries/2026-11-16/02.json\nentries/2026-11-16/03.json\nentries/2026-11-16/04.json\nentries/2026-11-16/05.json\nentries/2026-11-17/02.json\nentries/2026-11-17/03.json\nentries/2026-11-18/02.json\nentries/2026-11-18/03.json\nentries/2026-11-18/04.json\nentries/2026-11-19/02.json\nentries/2026-11-20/02.json\nentries/2026-11-20/03.json\nentries/2026-11-21/02.json\nentries/2026-11-21/03.json\nentries/2026-11-23/02.json\nentries/2026-11-23/03.json\nentries/2026-11-23/04.json\nentries/2026-11-23/05.json\nentries/2026-11-23/06.json\nentries/2026-11-23/07.json\nentries/2026-11-23/08.json\nentries/2026-11-23/09.json\nentries/2026-11-23/10.json\nentries/2026-11-23/11.json\nentries/2026-11-24/02.json\nentries/2026-11-25/02.json\nentries/2026-11-25/03.json\n","practice":"# synthetic garden paths v1\ndays/2032-02-26.json\nentries/2032-02-26/02.json\ndays/2032-02-27.json\ndays/2032-02-28.json\nentries/2032-02-28/02.json\ndays/2032-03-01.json\nentries/2032-03-01/03.json\nentries/2032-03-02/02.json\ndays/2032-03-03.json\ndays/2032-03-03.json\ndays/2032-03-04.json\nentries/2032-03-04/02.json\nentries/2032-03-04/03.json\ndays/2032-03-05.json\n"}</script>
+<script>
+"use strict";
+
+// Every source, including imported path lists and exported rows, is synthetic.
+const SyntheticCalendar = (() => {
+  const header = "# synthetic garden paths v1";
+  const dayMs = 86400000;
+  const palette = ["#eef0e9", "#d2ebc8", "#96d3a7", "#50ad87", "#227e6c", "#0d534e"];
+  const limits = {bytes: 2 * 1024 * 1024, days: 3660};
+
+  function ordinal(iso) {
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(iso) || iso.startsWith("0000")) return NaN;
+    const t = Date.parse(iso + "T00:00:00Z");
+    if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== iso) return NaN;
+    return t / dayMs;
+  }
+
+  const dateOf = n => new Date(n * dayMs).toISOString().slice(0, 10);
+  const weekday = n => (new Date(n * dayMs).getUTCDay() + 6) % 7;
+  const level = n => n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : n <= 5 ? 3 : n <= 7 ? 4 : 5;
+
+  function parse(input) {
+    if (typeof input !== "string" || new TextEncoder().encode(input).length > limits.bytes) {
+      throw new Error("请选择不超过 2 MiB 的合成路径清单。");
+    }
+    const lines = input.replace(/^\uFEFF/, "").split(/\r\n?|\n/);
+    if (lines[0] !== header) throw new Error("清单首行应为 " + header + "，仅支持合成数据。");
+    const dates = new Map();
+    let first = Infinity, last = -Infinity;
+    for (let i = 1; i < lines.length; i++) {
+      const path = lines[i].trim();
+      if (!path) continue;
+      const match = /^(?:days\/(\d{4}-\d\d-\d\d)|entries\/(\d{4}-\d\d-\d\d)\/(\d\d))\.json$/.exec(path);
+      const n = match ? ordinal(match[1] || match[2]) : NaN;
+      if (!Number.isFinite(n) || (match[3] && Number(match[3]) < 2)) {
+        throw new Error("第 " + (i + 1) + " 行路径无效，请检查目录、日期与两位条目编号。");
+      }
+      first = Math.min(n, first);
+      last = Math.max(n, last);
+      if (last - first + 1 > limits.days) throw new Error("时间跨度超过 3,660 天，请分段查看。");
+      if (!dates.has(n)) dates.set(n, {files: new Map(), duplicates: 0});
+      const group = dates.get(n), number = match[3] ? Number(match[3]) : 1;
+      if (group.files.has(number)) group.duplicates++;
+      else group.files.set(number, path);
+    }
+    if (!dates.size) throw new Error("清单中没有合成路径。");
+    const days = [];
+    for (let n = first; n <= last; n++) {
+      const {files, duplicates} = dates.get(n) || {files: new Map(), duplicates: 0};
+      const numbers = [...files.keys()].sort((a, b) => a - b);
+      const gaps = [];
+      for (let i = 2; i <= numbers[numbers.length - 1]; i++) {
+        if (!files.has(i)) gaps.push(String(i).padStart(2, "0"));
+      }
+      const warnings = [];
+      if (!files.size) warnings.push("这一天没有文件");
+      else if (!files.has(1)) warnings.push("缺少日文件");
+      if (gaps.length) warnings.push("缺少编号 " + gaps.join("、"));
+      if (duplicates) warnings.push("已忽略 " + duplicates + " 条重复路径");
+      days.push({
+        date: dateOf(n), ordinal: n, count: files.size, base: Number(files.has(1)),
+        files: numbers.map(k => files.get(k)), duplicates, gaps, warnings,
+      });
+    }
+    return days;
+  }
+
+  function select(days, start, end, mode = "all") {
+    const filters = {
+      all: () => true,
+      recorded: d => d.count > 0,
+      empty: d => !d.count,
+      dense: d => d.count >= 8,
+      review: d => d.warnings.length > 0,
+    };
+    if (!Object.hasOwn(filters, mode)) throw new Error("请选择有效筛选条件。");
+    if (![start, end].every(date => Number.isFinite(ordinal(date))) || start > end) {
+      throw new Error("请填写有效的日期范围，起始日不晚于结束日。");
+    }
+    return days.filter(d => d.date >= start && d.date <= end && filters[mode](d));
+  }
+
+  function summary(days) {
+    let records = 0, base = 0, duplicates = 0, issues = 0, blank = 0;
+    let current = 0, previous, longest = 0, from = null, to = null, peak = null;
+    for (const d of days) {
+      records += d.count;
+      base += d.base;
+      duplicates += d.duplicates;
+      if (d.warnings.length) issues++;
+      if (!d.count) blank++;
+      if (d.count > 0 && (!peak || d.count > peak.count)) peak = {date: d.date, count: d.count};
+      current = !d.count ? 0 : previous + 1 === d.ordinal ? current + 1 : 1;
+      previous = d.ordinal;
+      if (current > longest) {
+        longest = current;
+        from = dateOf(d.ordinal - current + 1);
+        to = d.date;
+      }
+    }
+    return {
+      synthetic: true, dates: days.length, records, base, extras: records - base,
+      duplicates, issues, blank, longest, from, to, peak,
+    };
+  }
+
+  function csv(days) {
+    const rows = ["synthetic,date,file_count,day_file,entry_files,duplicates,missing_entry_numbers,needs_review"];
+    for (const d of days) {
+      rows.push(["true", d.date, d.count, d.base, d.count - d.base, d.duplicates,
+        d.gaps.join("|"), Boolean(d.warnings.length)].join(","));
+    }
+    return rows.join("\r\n") + "\r\n";
+  }
+
+  return {header, limits, ordinal, dateOf, weekday, level, palette, parse, select, summary, csv};
+})();
+if (typeof module !== "undefined") module.exports = SyntheticCalendar;
+
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const C = SyntheticCalendar;
+  const data = JSON.parse($("data").textContent);
+  const sources = {archive: data.input, practice: data.practice};
+  const dayNames = [..."一二三四五六日"];
+  const format = n => n.toLocaleString("zh-CN");
+  const element = (name, label, style) => {
+    const el = document.createElement(name);
+    if (label !== undefined) el.textContent = label;
+    if (style) el.className = style;
+    return el;
+  };
+  const option = (value, text) => {
+    const item = element("option", text);
+    item.value = value;
+    return item;
+  };
+  const isNarrow = () => window.matchMedia("(max-width: 779px)").matches;
+  const report = message => {
+    $("error").hidden = !message;
+    $("error").textContent = message;
+  };
+  let source, days, visible, stats, selected, index;
+  const dayButtons = new Map();
+  const monthPanels = new Map();
+  const legend = ["无文件", "1 条", "2–3 条", "4–5 条", "6–7 条", "8 条及以上"];
+  C.palette.forEach((color, i) => {
+    const swatch = element("span");
+    swatch.style.backgroundColor = color;
+    swatch.title = legend[i];
+    $("swatches").append(swatch);
+  });
+
+  function useSource(key) {
+    const next = C.parse(sources[key]);
+    days = next;
+    source = key;
+    selected = null;
+    const names = {
+      archive: data.origin === "archive"
+        ? "仓库合成样本，按 days 和 entries 中的文件名统计。"
+        : "这份离线页由一份自定义合成清单生成。",
+      practice: "纯虚构练习。先找出 2032 年缺失的闰日，再点开 3 月的三个橙点，看看它们有何不同。",
+      local: "当前显示刚才导入的合成清单，刷新后回到内置样本。",
+    };
+    $("caption").textContent = names[key] + " " + days[0].date + " 至 " + days.at(-1).date + "。";
+    for (const name of ["archive", "practice", "local"]) {
+      $(name).setAttribute("aria-pressed", String(name === key));
+    }
+    for (const name of ["start", "end"]) {
+      $(name).min = days[0].date;
+      $(name).max = days.at(-1).date;
+    }
+    reset();
+  }
+
+  function reset() {
+    $("start").value = days[0].date;
+    $("end").value = days.at(-1).date;
+    $("filter").value = "all";
+    apply();
+  }
+
+  function apply() {
+    const start = $("start").value, end = $("end").value;
+    try {
+      if (start < days[0].date || end > days.at(-1).date) {
+        throw new Error("日期应在当前清单的首尾日期之间。");
+      }
+      visible = C.select(days, start, end, $("filter").value);
+    } catch (error) {
+      report(error.message + " 暂时保留上次筛选结果。");
+      $("csv").disabled = true;
+      return;
+    }
+    report("");
+    stats = C.summary(visible);
+    $("dates").textContent = format(stats.dates) + " 天";
+    $("range").textContent = start + " 至 " + end;
+    $("count").textContent = format(stats.records);
+    $("composition").textContent = format(stats.base) + " 个日文件 + " + format(stats.extras) + " 个条目";
+    $("longest").textContent = format(stats.longest) + " 天";
+    $("span").textContent = stats.longest ? stats.from + " 至 " + stats.to : "没有相连的记录";
+    $("review").textContent = format(stats.issues) + " 天";
+    $("reasons").textContent = "空白 " + format(stats.blank) + " 天 · 重复 " + format(stats.duplicates) + " 行";
+    $("board").hidden = !visible.length;
+    $("empty").hidden = Boolean(visible.length);
+    $("csv").disabled = !visible.length;
+    if (!visible.length) return;
+    const previous = visible.findIndex(d => d.date === selected);
+    const issue = visible.findIndex(d => d.warnings.length > 0);
+    index = previous >= 0 ? previous : issue >= 0 ? issue : 0;
+    renderMonths();
+  }
+
+  function renderMonths() {
+    const monthData = new Map();
+    for (const [i, d] of visible.entries()) {
+      const key = d.date.slice(0, 7);
+      if (!monthData.has(key)) monthData.set(key, []);
+      monthData.get(key).push({day: d, index: i});
+    }
+    dayButtons.clear();
+    monthPanels.clear();
+    $("jump").replaceChildren(option("", "选择月份"));
+    const fragment = document.createDocumentFragment();
+    const showCount = $("mode").value === "count";
+    for (const [month, group] of monthData) {
+      const panel = element("section", undefined, "month");
+      const top = element("div", undefined, "topline");
+      const total = group.reduce((sum, entry) => sum + entry.day.count, 0);
+      top.append(element("h2", month), element("span", format(total) + " 条"));
+      const weekdays = element("div", undefined, "weekdays");
+      for (const day of dayNames) weekdays.append(element("span", day));
+      const grid = element("div", undefined, "grid");
+      const first = C.ordinal(month + "-01");
+      for (let i = 0; i < C.weekday(first); i++) grid.append(element("span"));
+      const byDay = new Map(group.map(entry => [entry.day.ordinal, entry]));
+      for (let offset = 0; offset < 31; offset++) {
+        const n = first + offset;
+        if (C.dateOf(n).slice(0, 7) !== month) break;
+        const entry = byDay.get(n);
+        if (!entry) {
+          const inData = days[0].ordinal <= n && n <= days.at(-1).ordinal;
+          grid.append(element("span", inData && !showCount ? offset + 1 : "", "out"));
+          continue;
+        }
+        const d = entry.day;
+        const level = C.level(d.count);
+        const button = element("button", showCount ? d.count : offset + 1, "day");
+        if (level > 3) button.classList.add("dark");
+        if (d.warnings.length) button.classList.add("flag");
+        button.style.backgroundColor = C.palette[level];
+        button.title = [d.date, d.count + " 条合成记录", ...d.warnings].join(" · ");
+        button.setAttribute("aria-label", button.title);
+        button.tabIndex = -1;
+        button.onclick = () => {
+          choose(entry.index);
+          if (isNarrow()) $("details").scrollIntoView({block: "start"});
+        };
+        button.onkeydown = event => {
+          if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+          event.preventDefault();
+          choose(entry.index + (event.key === "ArrowLeft" ? -1 : 1));
+          dayButtons.get(selected).focus();
+        };
+        dayButtons.set(d.date, button);
+        grid.append(button);
+      }
+      panel.append(top, weekdays, grid);
+      fragment.append(panel);
+      monthPanels.set(month, panel);
+      $("jump").append(option(month, month));
+    }
+    $("months").replaceChildren(fragment);
+    choose(index);
+  }
+
+  function choose(position) {
+    if (position < 0 || position >= visible.length) return;
+    const old = dayButtons.get(selected);
+    if (old) {
+      old.setAttribute("aria-pressed", "false");
+      old.tabIndex = -1;
+    }
+    index = position;
+    const d = visible[index];
+    selected = d.date;
+    const button = dayButtons.get(d.date);
+    button.setAttribute("aria-pressed", "true");
+    button.tabIndex = 0;
+    $("weekday").textContent = "合成记录 · 星期" + dayNames[C.weekday(d.ordinal)];
+    $("date").textContent = d.date;
+    $("breakdown").textContent = d.count + " 条 · " + d.base + " 个日文件 + " + (d.count - d.base) + " 个条目";
+    $("warnings").hidden = !d.warnings.length;
+    $("warnings").replaceChildren(...d.warnings.map(text => element("li", text)));
+    $("fileTitle").textContent = "文件清单（" + d.count + "）";
+    $("files").replaceChildren(...d.files.map(file => element("li", file)));
+    $("files").scrollTop = 0;
+    $("prev").disabled = index === 0;
+    $("next").disabled = index === visible.length - 1;
+    $("peak").disabled = !stats.peak;
+  }
+
+  function locate() {
+    const target = dayButtons.get(selected);
+    target.scrollIntoView({block: "center"});
+    target.focus({preventScroll: true});
+  }
+
+  function download(text, filename, type) {
+    const blob = new Blob([text], {type});
+    const link = element("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+
+  for (const key of ["archive", "practice", "local"]) $(key).onclick = () => useSource(key);
+  for (const key of ["start", "end", "filter"]) $(key).onchange = apply;
+  $("reset").onclick = reset;
+  $("prev").onclick = () => choose(index - 1);
+  $("next").onclick = () => choose(index + 1);
+  $("peak").onclick = () => {
+    choose(visible.findIndex(d => d.date === stats.peak.date));
+    if (!isNarrow()) locate();
+  };
+  $("locate").onclick = locate;
+  $("jump").onchange = () => {
+    monthPanels.get($("jump").value)?.scrollIntoView({block: "start"});
+    $("jump").value = "";
+  };
+  $("mode").onchange = renderMonths;
+  $("csv").onclick = () => download(C.csv(visible), "synthetic-calendar.csv", "text/csv;charset=utf-8");
+  $("list").onclick = () => download(sources[source], "synthetic-paths.txt", "text/plain;charset=utf-8");
+  $("upload").onclick = () => $("file").click();
+  $("file").onchange = async () => {
+    const file = $("file").files[0];
+    if (!file) return;
+    $("file").value = "";
+    try {
+      if (file.size > C.limits.bytes) throw new Error("请选择不超过 2 MiB 的合成清单。");
+      const text = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+      C.parse(text);
+      sources.local = text;
+      $("local").hidden = false;
+      useSource("local");
+    } catch (error) {
+      report((error instanceof TypeError ? "文件需使用 UTF-8 编码。" : error.message) + " 当前视图未改变。");
+    }
+  };
+  useSource("archive");
+})();
+</script>
+</body>
+</html>

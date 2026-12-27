@@ -1,0 +1,15 @@
+# synthetic garden paths v1
+days/2032-02-26.json
+entries/2032-02-26/02.json
+days/2032-02-27.json
+days/2032-02-28.json
+entries/2032-02-28/02.json
+days/2032-03-01.json
+entries/2032-03-01/03.json
+entries/2032-03-02/02.json
+days/2032-03-03.json
+days/2032-03-03.json
+days/2032-03-04.json
+entries/2032-03-04/02.json
+entries/2032-03-04/03.json
+days/2032-03-05.json

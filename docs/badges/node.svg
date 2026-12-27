@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="tools Node.js 24" width="148" height="22" viewBox="0 0 148 22">
+  <title>tools Node.js 24</title>
+  <clipPath id="pill"><rect width="148" height="22" rx="4"/></clipPath>
+  <g clip-path="url(#pill)">
+    <rect width="148" height="22" fill="#314353"/>
+    <rect x="55" width="93" height="22" fill="#2c6a94"/>
+  </g>
+  <g font-family="Verdana,Arial,sans-serif" font-size="11" text-anchor="middle" fill="#fff">
+    <text x="27.5" y="15">tools</text>
+    <text x="101.5" y="15">Node.js 24</text>
+  </g>
+</svg>
