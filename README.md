@@ -2,9 +2,7 @@
 
 **这里保存的是自动生成的 GitHub 贡献图合成数据。日历日期可能早于文件生成时间。记录和提交均不能作为真实开发活动、工时、研究或项目成果的证明。**
 
-[![合成数据](docs/badges/data.svg)](docs/data.md)
-[![离线核对](https://github.com/YifanLiu-AI/github-garden/actions/workflows/calendar.yml/badge.svg)](https://github.com/YifanLiu-AI/github-garden/actions/workflows/calendar.yml)
-[![离线日历](docs/badges/offline.svg)](examples/Calendar.html)
+[`合成数据`](docs/data.md)  [`离线核对`](https://github.com/YifanLiu-AI/github-garden/actions/workflows/calendar.yml)  [`离线日历`](examples/Calendar.html)
 
 [日文件](days/) · [同日附加条目](entries/) · [字段说明](docs/data.md) · [离线复核](docs/REPRODUCE.md)
 
@@ -62,6 +60,12 @@ node --test tests/calendar.test.cjs
 
 [下载离线日历](https://github.com/YifanLiu-AI/github-garden/raw/refs/heads/main/examples/Calendar.html)后，点任意一天可以看到当日路径。切到[虚构练习](examples/practice.txt)可核对闰日、缺号、缺日文件和重复行。页面导出的 CSV 每行都带 `synthetic=true`。
 
-![合成路径快照，格子的颜色表示文件数量](docs/calendar.svg)
+内置快照的前三个月按唯一路径统计，首月从 10 月 8 日开始。
+
+| 月份 | 日文件 | 附加条目 | 总计 |
+| --- | ---: | ---: | ---: |
+| 2025-10 | 24 | 76 | 100 |
+| 2025-11 | 30 | 59 | 89 |
+| 2025-12 | 31 | 88 | 119 |
 
 [数据与统计规则](docs/data.md) · [核对命令和预期结果](docs/REPRODUCE.md) · [项目需求](docs/PRD.md)

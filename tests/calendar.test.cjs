@@ -151,3 +151,62 @@ test("custom pages keep a distinct origin and retain the practice example", () =
   assert.doesNotMatch(custom, /days\/2025-10-08\.json/);
   assert.throws(() => render(C.header + "\n<script>"), /第 2 行/);
 });
+
+test("offline interface preserves the embedded paths and the README's monthly counts", () => {
+  assert.equal(render(data.input), html);
+  assert.equal(data.practice, read("examples/practice.txt"));
+  assert.doesNotMatch(html, /<svg\b|<canvas\b|box-shadow:\s*inset/i);
+  assert.match(html, /prefers-color-scheme:\s*dark/);
+  const readme = read("README.md");
+  const months = [...new Set(archived.map(row => row.date.slice(0, 7)))].slice(0, 3);
+  assert.equal(months.length, 3);
+  for (const month of months) {
+    const stats = C.summary(archived.filter(row => row.date.startsWith(month)));
+    assert.ok(readme.includes(["", month, stats.base, stats.extras, stats.records, ""].join(" | ").trim()));
+  }
+  new vm.Script(scripts[1][2]);
+});
+
+test("calendar keyboard navigation and reset work on the offline practice list", () => {
+  const nodes = new Map();
+  function make() {
+    return {
+      value: "", dataset: {}, style:{}, children: [], classList: {add() {}},
+      setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; },
+      append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = items; },
+      focus() { this.focused = true; },
+      scrollIntoView() {},
+    };
+  }
+  const get = id => {
+    if (!nodes.has(id)) nodes.set(id, make());
+    return nodes.get(id);
+  };
+  get("data").textContent = JSON.stringify({ ...data, input: data.practice });
+  const document = {getElementById: get, createElement: make, createDocumentFragment: make};
+  vm.runInNewContext(scripts[1][2], {document, TextEncoder, window:{matchMedia: () => ({matches:false})}});
+  get("practice").onclick();
+  const first = get("date").textContent;
+  const months = get("months").children[0].children;
+  const buttons = months.flatMap(m => m.children[2].children).filter(el => el.onkeydown);
+  assert.equal(buttons.filter(el => el.tabIndex === 0).length, 1);
+  const selected = buttons.find(el => el.tabIndex === 0);
+  selected.onkeydown({key:"ArrowRight", preventDefault() {}});
+  assert.notEqual(get("date").textContent, first);
+  assert.equal(selected["aria-pressed"], "false");
+  assert.ok(buttons.some(el => el.tabIndex === 0 && el.focused));
+  get("start").value = "";
+  get("start").onchange();
+  assert.equal(get("start")["aria-invalid"], "true");
+  assert.equal(get("csv").disabled, true);
+  get("reset").onclick();
+  assert.equal(get("error").hidden, true);
+  get("filter").value = "dense";
+  get("filter").onchange();
+  assert.equal(get("empty").hidden, false);
+  get("showAll").onclick();
+  assert.equal(get("empty").hidden, true);
+  assert.ok(get("filter").focused);
+});

@@ -44,7 +44,7 @@ node tools/calendar.cjs --summary
 node --test tests/calendar.test.cjs
 ```
 
-测试从 [Calendar.html](../examples/Calendar.html) 读取内嵌清单，核对 414 个日期、414 个日文件、1,075 个附加条目和 1,489 个唯一路径。测试还会在内存里重建页面和示意图，检查它们与仓库版本一致。路径数量不等于提交数量。
+测试从 [Calendar.html](../examples/Calendar.html) 读取内嵌清单，核对 414 个日期、414 个日文件、1,075 个附加条目和 1,489 个唯一路径。测试还会在内存里重建页面，核对首页的月度表格。路径数量不等于提交数量。
 
 ## 3. 复现缺口练习
 
@@ -62,7 +62,6 @@ node tools/calendar.cjs --stdin --summary < examples/practice.txt
 node tools/calendar.cjs --list > synthetic-paths.txt
 node tools/calendar.cjs --html > Calendar.local.html
 node tools/calendar.cjs --stdin --summary < synthetic-paths.txt
-node tools/calendar.cjs --stdin --preview < synthetic-paths.txt > calendar-preview.svg
 ```
 
 离线页按清单里的日期筛选，包含首尾两天。“格内”改为“文件数”，选择“每天至少 8 条”，内置快照有 33 天符合条件。点开任意一天可见对应路径。CSV 只含筛选后的汇总，TXT 则保留完整清单。

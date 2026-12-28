@@ -57,14 +57,13 @@ days/2032-03-01.json
 
 每行对应一个匹配日期。`synthetic` 固定为 `true`。`date` 是路径日期，`file_count` 等于 `day_file` 与 `entry_files` 之和。`duplicates` 表示忽略的重复行数，`missing_entry_numbers` 用竖线分隔缺失的附加编号，`needs_review` 标记该日是否需要检查。CSV 用于阅读和分析，重新导入日历请用 TXT 清单。
 
-## 核对页面与示意图
+## 核对页面与每月数据
 
 仓库中的 [Calendar.html](../examples/Calendar.html) 内嵌发布时的合成清单和一份练习。工具默认统计本地检出的文件名。若目录后来有变化，可以在页面选择内置清单并下载 TXT，重算发布时的统计。
 
 ```bash
 node tools/calendar.cjs --stdin --summary < synthetic-paths.txt
-node tools/calendar.cjs --stdin --preview < synthetic-paths.txt > calendar-preview.svg
 node --test tests/calendar.test.cjs
 ```
 
-测试会从页面内嵌的清单重建 HTML 和 README 示意图，并逐字比较。示意图展示全量统计及开头最多三个月的月份明细。
+测试从页面内嵌的清单重建 HTML，并核对 README 中前三个月的日文件数、附加条目和路径总数。

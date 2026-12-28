@@ -13,12 +13,6 @@
 <main>
   <header>
     <div class="brand">
-      <svg width="33" height="33" viewBox="0 0 33 33" aria-hidden="true">
-        <rect x="1" y="1" width="14" height="14" fill="#a4cea3" rx="4"/>
-        <path d="M18 15 C18 5 23 1 32 1 C32 11 26 15 18 15" fill="#298869"/>
-        <rect x="1" y="18" width="14" height="14" fill="#4fa683" rx="4"/>
-        <rect x="18" y="18" width="14" height="14" fill="#0d534e" rx="4"/>
-      </svg>
       <h1>GitHub Garden</h1>
     </div>
     <div class="tag">合成数据 · 不代表真实 GitHub 贡献</div>
@@ -30,13 +24,13 @@
       <button id="local" hidden>我的清单</button>
     </nav>
     <div class="row">
-      <button id="upload">导入合成清单</button>
+      <button id="upload" aria-describedby="error">导入合成清单</button>
       <input type="file" id="file" accept="text/plain,.txt" hidden>
       <button id="csv" class="solid">导出筛选结果 CSV</button>
     </div>
   </div>
   <div role="alert" id="error" hidden></div>
-  <p id="caption"></p>
+  <p id="caption" role="status"></p>
   <section class="metrics" aria-label="筛选统计" aria-live="polite">
     <div><h2>匹配日期</h2><strong id="dates"></strong><p id="range"></p></div>
     <div><h2>合成文件</h2><strong id="count"></strong><p id="composition"></p></div>
@@ -44,8 +38,8 @@
     <div><h2>待核对日期</h2><strong id="review"></strong><p id="reasons"></p></div>
   </section>
   <section class="filters" aria-label="筛选">
-    <label>从 <input type="date" id="start"></label>
-    <label>至 <input type="date" id="end"></label>
+    <label>从 <input type="date" id="start" aria-describedby="error"></label>
+    <label>至 <input type="date" id="end" aria-describedby="error"></label>
     <label>显示
       <select id="filter">
         <option value="all">全部日期</option>
@@ -57,20 +51,20 @@
     </label>
     <button id="reset" class="plain">重置筛选</button>
   </section>
-  <div id="empty" hidden>
+  <div id="empty" role="status" hidden>
     <h2>这个范围内没有符合条件的日期</h2>
-    <p>试试重置筛选，或切换到「缺口练习」查看异常。</p>
+    <button id="showAll" class="plain">显示全部日期</button>
   </div>
   <div id="board" class="board">
     <section aria-label="合成月历">
       <div class="tools">
         <label>跳至 <select id="jump"></select></label>
         <label>格内 <select id="mode"><option value="date">日期</option><option value="count">文件数</option></select></label>
-        <div class="legend" aria-label="每日文件数"><span>少</span><span id="swatches"></span><span>多</span></div>
+        <div class="legend">文件数 · 少至多 <span id="swatches"></span><span class="warning">! 待核对</span></div>
       </div>
       <div class="months" id="months"></div>
     </section>
-    <aside id="details" aria-label="选中日期的文件">
+    <aside id="details" tabindex="-1" aria-label="选中日期的文件">
       <div class="topline"><span id="weekday"></span><div class="row">
         <button id="prev" aria-label="上一个匹配日">←</button>
         <button id="next" aria-label="下一个匹配日">→</button>
@@ -80,29 +74,18 @@
       <ul id="warnings" hidden></ul>
       <details id="paths" open>
         <summary id="fileTitle"></summary>
-        <ol id="files"></ol>
+        <ol id="files" tabindex="0"></ol>
       </details>
       <div class="quick">
         <button id="locate" class="plain">定位到这天</button>
         <button id="peak" class="plain">查看最高点</button>
       </div>
-      <p class="hint">格子越深，合成文件越多。橙点表示这一天有缺口或重复，灰字表示已筛掉。用左右方向键可查看相邻匹配日。</p>
     </aside>
   </div>
-  <section class="help">
-    <details>
-      <summary>怎样核对自己的合成清单？</summary>
-      <p>点击「下载当前清单」获取文本样本。首行保留 <code># synthetic garden paths v1</code>，之后每行一条合成路径，如 <code>days/2032-02-26.json</code> 或 <code>entries/2032-02-26/02.json</code>。仅接受 UTF-8 的 TXT 文件。</p>
-      <p>导入后核对首尾日期、总数和橙色标记。页面只在本机读取你选的文件，刷新后恢复内置样本。导入清单不应包含任何真实贡献数据。</p>
-      <button id="list">下载当前清单 TXT</button>
-    </details>
-    <details>
-      <summary>为什么某些日期会被标记？</summary>
-      <p>一个日文件算一条记录，附加条目从 02 开始，每个不同的路径只计一次。日期之间的空白、孤立条目、编号跳过或重复行都会标注。序列末尾是否还缺文件无法从清单推断。</p>
-      <p>待核对不等于没记录。有至少一个文件的日子计入连续段。筛选掉的日期会打断连续段，长度相同时显示最早的一段。</p>
-    </details>
-  </section>
-  <footer>GitHub Garden　/　仅供合成数据练习，不能证明真实开发活动。</footer>
+  <footer>
+    <button id="list">下载当前清单 TXT</button>
+    <span>合成路径清单 · UTF-8 · 2 MiB 以内</span>
+  </footer>
 </main>
 <script type="application/json" id="data">{{data}}</script>
 <script>

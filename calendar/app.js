@@ -26,9 +26,9 @@
   const dayButtons = new Map();
   const monthPanels = new Map();
   const legend = ["无文件", "1 条", "2–3 条", "4–5 条", "6–7 条", "8 条及以上"];
-  C.palette.forEach((color, i) => {
+  C.palette.forEach((_, i) => {
     const swatch = element("span");
-    swatch.style.backgroundColor = color;
+    swatch.dataset.level = i;
     swatch.title = legend[i];
     $("swatches").append(swatch);
   });
@@ -39,13 +39,11 @@
     source = key;
     selected = null;
     const names = {
-      archive: data.origin === "archive"
-        ? "仓库合成样本，按 days 和 entries 中的文件名统计。"
-        : "这份离线页由一份自定义合成清单生成。",
-      practice: "纯虚构练习。先找出 2032 年缺失的闰日，再点开 3 月的三个橙点，看看它们有何不同。",
-      local: "当前显示刚才导入的合成清单，刷新后回到内置样本。",
+      archive: data.origin === "archive" ? "仓库合成路径" : "自定义合成路径",
+      practice: "虚构练习",
+      local: "本地合成清单",
     };
-    $("caption").textContent = names[key] + " " + days[0].date + " 至 " + days.at(-1).date + "。";
+    $("caption").textContent = names[key] + " · " + days[0].date + " 至 " + days.at(-1).date;
     for (const name of ["archive", "practice", "local"]) {
       $(name).setAttribute("aria-pressed", String(name === key));
     }
@@ -66,16 +64,19 @@
   function apply() {
     const start = $("start").value, end = $("end").value;
     try {
+      if (!start || !end) throw new Error("起止日期不完整。");
       if (start < days[0].date || end > days.at(-1).date) {
         throw new Error("日期应在当前清单的首尾日期之间。");
       }
       visible = C.select(days, start, end, $("filter").value);
     } catch (error) {
-      report(error.message + " 暂时保留上次筛选结果。");
+      for (const id of ["start", "end"]) $(id).setAttribute("aria-invalid", "true");
+      report(error.message + " 保留上次结果。");
       $("csv").disabled = true;
       return;
     }
     report("");
+    for (const id of ["start", "end"]) $(id).removeAttribute("aria-invalid");
     stats = C.summary(visible);
     $("dates").textContent = format(stats.dates) + " 天";
     $("range").textContent = start + " 至 " + end;
@@ -130,15 +131,18 @@
         const d = entry.day;
         const level = C.level(d.count);
         const button = element("button", showCount ? d.count : offset + 1, "day");
-        if (level > 3) button.classList.add("dark");
+        button.dataset.level = level;
+        button.setAttribute("aria-pressed", "false");
         if (d.warnings.length) button.classList.add("flag");
-        button.style.backgroundColor = C.palette[level];
         button.title = [d.date, d.count + " 条合成记录", ...d.warnings].join(" · ");
         button.setAttribute("aria-label", button.title);
         button.tabIndex = -1;
         button.onclick = () => {
           choose(entry.index);
-          if (isNarrow()) $("details").scrollIntoView({block: "start"});
+          if (isNarrow()) {
+            $("details").focus({preventScroll: true});
+            $("details").scrollIntoView({block: "start"});
+          }
         };
         button.onkeydown = event => {
           if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
@@ -202,6 +206,7 @@
   for (const key of ["archive", "practice", "local"]) $(key).onclick = () => useSource(key);
   for (const key of ["start", "end", "filter"]) $(key).onchange = apply;
   $("reset").onclick = reset;
+  $("showAll").onclick = () => { reset(); $("filter").focus(); };
   $("prev").onclick = () => choose(index - 1);
   $("next").onclick = () => choose(index + 1);
   $("peak").onclick = () => {
@@ -210,7 +215,11 @@
   };
   $("locate").onclick = locate;
   $("jump").onchange = () => {
-    monthPanels.get($("jump").value)?.scrollIntoView({block: "start"});
+    const month = monthPanels.get($("jump").value);
+    if (month) {
+      month.scrollIntoView({block: "start"});
+      month.querySelector("button").focus({preventScroll: true});
+    }
     $("jump").value = "";
   };
   $("mode").onchange = renderMonths;
@@ -228,8 +237,10 @@
       sources.local = text;
       $("local").hidden = false;
       useSource("local");
+      $("local").focus();
     } catch (error) {
       report((error instanceof TypeError ? "文件需使用 UTF-8 编码。" : error.message) + " 当前视图未改变。");
+      $("upload").focus();
     }
   };
   useSource("archive");
